@@ -420,15 +420,21 @@ $("whatifBtn").addEventListener("click", async () => {
   $("chartInfo").textContent = "Asking your model about 8 prices…";
   try {
     const results = [];
+
     for (const price of PRICES) {
         const result = await request("/Predict", {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ ...data, price })
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                ...currentFeatures,
+                price: price
+            })
         });
 
-        results.push(result);
-    }
+    results.push(result);
+}
     if (run === chartRun) drawChart(results);
   } catch (err) {
     if (run === chartRun) $("chartInfo").textContent = err.message;

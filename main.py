@@ -4,7 +4,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 import pandas as pd
 import joblib
-from functools import lru_cache
+import threading
+import numpy as np
 
 app = FastAPI()
 
@@ -22,18 +23,17 @@ app.add_middleware(
 )
 
 COLUMNS = [
-    'neighbourhood_group',
-    'neighbourhood',
-    'latitude',
-    'longitude',
-    'price',
-    'minimum_nights',
-    'number_of_reviews',
-    'reviews_per_month',
-    'calculated_host_listings_count',
-    'availability_365'
+    "neighbourhood_group",
+    "neighbourhood",
+    "latitude",
+    "longitude",
+    "price",
+    "minimum_nights",
+    "number_of_reviews",
+    "reviews_per_month",
+    "calculated_host_listings_count",
+    "availability_365"
 ]
-
 
 class Feature(BaseModel):
     latitude: float = Field(..., ge=-90, le=90)
@@ -48,19 +48,42 @@ class Feature(BaseModel):
     neighbourhood: str = Field(..., min_length=1)
 
 
-# Load model only once, when first needed
-@lru_cache(maxsize=1)
+_model = None
+
+model_lock = threading.Lock()
+prediction_lock = threading.Lock()
+
+
 def get_model():
-    return joblib.load("Model_small.pkl")
+    global _model
+
+    if _model is None:
+        with model_lock:
+            if _model is None:
+                _model = joblib.load("Model_v2.pkl")
+
+                # Avoid parallel tree prediction workers.
+                if hasattr(_model, "n_jobs"):
+                    _model.n_jobs = 1
+
+    return _model
 
 
 @app.get("/")
 def greet():
-    return {"message": "Hello Guys"}
+    return {"message": "RoomSense-NYC API is running"}
+
+
+@app.get("/health")
+def health():
+    return {
+        "status": "ok",
+        "model_loaded": _model is not None
+    }
 
 
 @app.post("/Predict")
-def Predict(feature: Feature):
+def predict(feature: Feature):
 
     model = get_model()
 
@@ -69,11 +92,14 @@ def Predict(feature: Feature):
         columns=COLUMNS
     )
 
-    prediction = model.predict(row)
-    probability = model.predict_proba(row)
+    # Only one prediction operation.
+    with prediction_lock:
+        probabilities = model.predict_proba(row)[0]
+
+    predicted_index = int(np.argmax(probabilities))
 
     return {
-        "Predicted_room_type": prediction.tolist()[0],
-        "Probability": probability[0].tolist(),
+        "Predicted_room_type": model.classes_[predicted_index],
+        "Probability": probabilities.tolist(),
         "Classes": model.classes_.tolist()
     }
