@@ -4,3 +4,4 @@ venv/
 .venv/
 .env
 Model_pipeline.pkl
+test.py

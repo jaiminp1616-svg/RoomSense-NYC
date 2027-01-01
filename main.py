@@ -1,12 +1,13 @@
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-import pandas as pd
 from pydantic import BaseModel, Field
+import pandas as pd
 import joblib
+from functools import lru_cache
 
 app = FastAPI()
 
-# Allows the website to call this API from the browser
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -15,12 +16,19 @@ app.add_middleware(
 )
 
 COLUMNS = [
-    'neighbourhood_group', 'neighbourhood', 'latitude', 'longitude', 'price',
-    'minimum_nights', 'number_of_reviews', 'reviews_per_month',
-    'calculated_host_listings_count', 'availability_365'
+    'neighbourhood_group',
+    'neighbourhood',
+    'latitude',
+    'longitude',
+    'price',
+    'minimum_nights',
+    'number_of_reviews',
+    'reviews_per_month',
+    'calculated_host_listings_count',
+    'availability_365'
 ]
 
-# Input validation
+
 class Feature(BaseModel):
     latitude: float = Field(..., ge=-90, le=90)
     longitude: float = Field(..., ge=-180, le=180)
@@ -33,15 +41,28 @@ class Feature(BaseModel):
     neighbourhood_group: str = Field(..., min_length=1)
     neighbourhood: str = Field(..., min_length=1)
 
-model=joblib.load("Model_small.pkl")
 
-@app.get('/')
+# Load model only once, when first needed
+@lru_cache(maxsize=1)
+def get_model():
+    return joblib.load("Model_small.pkl", mmap_mode="r")
+
+
+@app.get("/")
 def greet():
     return {"message": "Hello Guys"}
 
-@app.post('/Predict')
+
+@app.post("/Predict")
 def Predict(feature: Feature):
-    row = pd.DataFrame([feature.model_dump()], columns=COLUMNS)
+
+    model = get_model()
+
+    row = pd.DataFrame(
+        [feature.model_dump()],
+        columns=COLUMNS
+    )
+
     prediction = model.predict(row)
     probability = model.predict_proba(row)
 
