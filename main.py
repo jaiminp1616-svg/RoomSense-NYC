@@ -63,8 +63,8 @@ def get_model():
                 _model = joblib.load("Model_v2.pkl")
 
                 # Avoid parallel tree prediction workers.
-                if hasattr(_model, "n_jobs"):
-                    _model.n_jobs = 1
+                classifier = _model.named_steps["Classifer"]
+                classifier.n_jobs = 1
 
     return _model
 

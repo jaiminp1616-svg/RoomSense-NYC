@@ -411,37 +411,57 @@ function clearChart() {
   $("whatifBtn").disabled = false;
 }
 
+
 $("whatifBtn").addEventListener("click", async () => {
   const data = readForm();
   if (!data) return;
+
   clearChart();
+
   const run = chartRun;
   $("whatifBtn").disabled = true;
-  $("chartInfo").textContent = "Asking your model about 8 prices…";
+  $("chartInfo").textContent = "Asking your model about 8 prices...";
+
   try {
     const results = [];
 
+    // Sequential requests: one API call at a time.
     for (const price of PRICES) {
-        const result = await request("/Predict", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                ...currentFeatures,
-                price: price
-            })
-        });
+      if (run !== chartRun) return;
 
-    results.push(result);
-}
-    if (run === chartRun) drawChart(results);
+      const result = await request("/Predict", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          ...data,
+          price: price
+        })
+      });
+
+      results.push(result);
+
+      $("chartInfo").textContent =
+        `Analysing price ${results.length}/8...`;
+    }
+
+    if (run === chartRun) {
+      drawChart(results);
+    }
+
   } catch (err) {
-    if (run === chartRun) $("chartInfo").textContent = err.message;
+    if (run === chartRun) {
+      $("chartInfo").textContent = err.message;
+    }
+
   } finally {
-    if (run === chartRun) $("whatifBtn").disabled = false;
+    if (run === chartRun) {
+      $("whatifBtn").disabled = false;
+    }
   }
 });
+
 
 function drawChart(results) {
   const classes = results[0].Classes || results[0].Probability.map((_, i) => i);
