@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RoomSense NYC | Room Type Predictor</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
+</head>
+<body>
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+
+  <canvas id="confetti" aria-hidden="true"></canvas>
+  <button type="button" id="themeBtn" class="theme" aria-label="Switch light or dark theme">🌓</button>
+
+  <header class="hero reveal">
+    <img src="favicon.svg" alt="RoomSense logo" class="logo">
+    <div class="status" id="status"><span class="dot"></span><span id="statusText">Checking API…</span></div>
+    <h1>Room<span>Sense</span> NYC</h1>
+    <p>Describe a listing and let your machine learning model predict its room type.</p>
+  </header>
+
+  <main class="layout">
+    <form id="form" class="card reveal" novalidate>
+      <div class="chips" aria-label="Example listings">
+        <button type="button" class="chip" data-preset="budget">💸 Budget stay</button>
+        <button type="button" class="chip" data-preset="family">👨‍👩‍👧 Family home</button>
+        <button type="button" class="chip" data-preset="luxury">✨ Luxury</button>
+        <button type="button" class="chip" data-preset="random">🎲 Surprise me</button>
+      </div>
+
+      <h2>1. Pick a location</h2>
+      <p class="hint">Click a dot, click anywhere on the map, or type a neighbourhood.</p>
+      <div class="map-wrap">
+        <svg id="map" viewBox="0 0 400 300" role="group" aria-label="Neighbourhood map"></svg>
+        <div id="mapLabel" class="map-label">Williamsburg, Brooklyn</div>
+      </div>
+
+      <div class="grid">
+        <label>Borough
+          <select name="neighbourhood_group" id="neighbourhood_group">
+            <option>Manhattan</option>
+            <option selected>Brooklyn</option>
+            <option>Queens</option>
+            <option>Bronx</option>
+            <option>Staten Island</option>
+          </select>
+        </label>
+        <label>Neighbourhood
+          <input name="neighbourhood" id="neighbourhood" list="places" value="Williamsburg" autocomplete="off">
+          <datalist id="places"></datalist>
+        </label>
+        <label>Latitude
+          <input type="number" name="latitude" id="latitude" step="any" min="-90" max="90" value="40.7081">
+        </label>
+        <label>Longitude
+          <input type="number" name="longitude" id="longitude" step="any" min="-180" max="180" value="-73.9571">
+        </label>
+      </div>
+
+      <h2>2. Listing details</h2>
+      <div class="sliders">
+        <div class="field" data-range="10,1000,5">
+          <label for="price">Price per night ($)</label>
+          <input type="number" name="price" id="price" value="150" step="any">
+        </div>
+        <div class="field" data-range="1,365,1">
+          <label for="minimum_nights">Minimum nights</label>
+          <input type="number" name="minimum_nights" id="minimum_nights" value="2" min="1" max="365" step="1">
+        </div>
+        <div class="field" data-range="0,500,1">
+          <label for="number_of_reviews">Number of reviews</label>
+          <input type="number" name="number_of_reviews" id="number_of_reviews" value="25" min="0" step="1">
+        </div>
+        <div class="field" data-range="0,20,0.1">
+          <label for="reviews_per_month">Reviews per month</label>
+          <input type="number" name="reviews_per_month" id="reviews_per_month" value="1.2" min="0" step="any">
+        </div>
+        <div class="field" data-range="0,50,1">
+          <label for="calculated_host_listings_count">Host listings count</label>
+          <input type="number" name="calculated_host_listings_count" id="calculated_host_listings_count" value="1" min="0" step="1">
+        </div>
+        <div class="field" data-range="0,365,1">
+          <label for="availability_365">Availability (days a year)</label>
+          <input type="number" name="availability_365" id="availability_365" value="180" min="0" max="365" step="1">
+        </div>
+      </div>
+
+      <details>
+        <summary>API settings</summary>
+        <label>API address
+          <input type="url" id="apiUrl" value="http://127.0.0.1:8000">
+        </label>
+      </details>
+
+      <div class="actions">
+        <button type="submit" id="submitBtn" class="btn"><span class="btn-text">Predict room type</span><span class="spinner"></span></button>
+        <button type="button" id="resetBtn" class="btn ghost">Reset</button>
+      </div>
+    </form>
+
+    <aside class="card result reveal" id="result" aria-live="polite">
+      <div id="empty" class="state">
+        <div class="float-icon">🏙️</div>
+        <h2>Your prediction appears here</h2>
+        <p class="hint">Fill in the form and press Predict.</p>
+      </div>
+
+      <div id="output" class="state" hidden>
+        <div class="ring">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="52"/>
+            <circle class="ring-fg" id="ring" cx="60" cy="60" r="52"/>
+          </svg>
+          <div class="ring-center"><strong id="percent">0%</strong><small>probability</small></div>
+        </div>
+        <div class="float-icon small" id="roomIcon">🏠</div>
+        <h2 id="roomType"></h2>
+        <div id="bars"></div>
+      </div>
+
+      <div id="error" class="state" hidden>
+        <div class="float-icon">⚠️</div>
+        <h2>Prediction failed</h2>
+        <p id="errorText"></p>
+      </div>
+
+      <div id="whatif" hidden>
+        <button type="button" id="whatifBtn" class="btn ghost wide">📈 What if the price changes?</button>
+        <div id="chart"></div>
+        <p id="chartInfo" class="hint"></p>
+      </div>
+
+      <div id="history" hidden>
+        <h3>Recent predictions</h3>
+        <p class="hint">Click one to load it again.</p>
+        <ul id="historyList"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
