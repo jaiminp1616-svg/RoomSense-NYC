@@ -177,7 +177,7 @@ const apiBase = () => $("apiUrl").value.trim().replace(/\/+$/, "");
 
 async function request(path, options = {}) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 15000);
+  const timer = setTimeout(() => controller.abort(), 60000);
   try {
     const res = await fetch(apiBase() + path, { ...options, signal: controller.signal });
     const body = await res.json().catch(() => null);
@@ -409,11 +409,16 @@ $("whatifBtn").addEventListener("click", async () => {
   $("whatifBtn").disabled = true;
   $("chartInfo").textContent = "Asking your model about 8 prices…";
   try {
-    const results = await Promise.all(PRICES.map((price) => request("/Predict", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ...data, price })
-    })));
+    const results = [];
+    for (const price of PRICES) {
+        const result = await request("/Predict", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ...data, price })
+        });
+
+        results.push(result);
+    }
     if (run === chartRun) drawChart(results);
   } catch (err) {
     if (run === chartRun) $("chartInfo").textContent = err.message;
