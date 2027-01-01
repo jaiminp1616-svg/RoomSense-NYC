@@ -190,11 +190,21 @@ async function request(path, options = {}) {
     if (!body) throw new Error("The server did not return JSON. Check the API address.");
     return body;
   } catch (err) {
-    if (err.name === "AbortError") throw new Error("The server took too long to reply.");
-    if (err instanceof TypeError) throw new Error("Cannot reach the API. Start uvicorn and check CORS and the API address.");
+    console.error("API REQUEST ERROR:", err);
+
+    if (err.name === "AbortError") {
+        throw new Error("Request timed out. Render may be sleeping or overloaded.");
+    }
+
+    if (err instanceof TypeError) {
+        throw new Error(
+            "Network/CORS error. Check API URL, Render status and browser console."
+        );
+    }
+
     throw err;
   } finally {
-    clearTimeout(timer);
+      clearTimeout(timer);
   }
 }
 
