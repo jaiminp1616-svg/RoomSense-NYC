@@ -45,7 +45,7 @@ class Feature(BaseModel):
 # Load model only once, when first needed
 @lru_cache(maxsize=1)
 def get_model():
-    return joblib.load("Model_small.pkl", mmap_mode="r")
+    return joblib.load("Model_small.pkl")
 
 
 @app.get("/")
